@@ -3239,121 +3239,121 @@ var WorkflowCommandGuard = class {
 var release_evidence_default = {
   schemaVersion: 1,
   repository: "useful-machinery/cli",
-  releaseUrl: "https://github.com/useful-machinery/cli/releases/tag/v0.83.0",
-  tag: "v0.83.0",
-  releaseId: 458511983,
-  releaseCommit: "e2041dcb8477667ac4a76e5f70ca209a380799a3",
-  sourceRevision: "25823f4c61f4c88bdb3ced9c9ff4ba945e4bd6be",
+  releaseUrl: "https://github.com/useful-machinery/cli/releases/tag/v0.84.0",
+  tag: "v0.84.0",
+  releaseId: 463871435,
+  releaseCommit: "6c0c3cc18eeb8bce950979f1779c0cb1bca0629a",
+  sourceRevision: "0be309ea3efcdebc0b30eb0c05585e89413ebb45",
   requiredSourceAncestor: "7215869ca26439d305c097af1dca50ebb8066419",
-  version: "0.83.0",
-  buildIdentity: "e2041dcb8477667ac4a76e5f70ca209a380799a3",
+  version: "0.84.0",
+  buildIdentity: "6c0c3cc18eeb8bce950979f1779c0cb1bca0629a",
   checksumAsset: {
-    id: 792717515,
+    id: 814210669,
     name: "SHA256SUMS",
     size: 333,
-    sha256: "ffad9d01df9058449acb544e0ce581aeda903059711722ee2f153860bd7844fb",
-    url: "https://github.com/useful-machinery/cli/releases/download/v0.83.0/SHA256SUMS"
+    sha256: "b7d50900bbc538502a011a0f496c0eca5ef27eef00b933742ad8b89c628e0151",
+    url: "https://github.com/useful-machinery/cli/releases/download/v0.84.0/SHA256SUMS"
   },
   archives: {
     "x86_64-unknown-linux-gnu": {
-      id: 792717509,
-      name: "useful-0.83.0-x86_64-unknown-linux-gnu.tar.gz",
-      size: 24131352,
-      sha256: "098e1ccc8f30963a8397307a1ed42f59bf0f98344d92f87344c66fd35743c1f5",
-      url: "https://github.com/useful-machinery/cli/releases/download/v0.83.0/useful-0.83.0-x86_64-unknown-linux-gnu.tar.gz",
-      rootDirectory: "useful-0.83.0-x86_64-unknown-linux-gnu",
+      id: 814210668,
+      name: "useful-0.84.0-x86_64-unknown-linux-gnu.tar.gz",
+      size: 24869738,
+      sha256: "d2cf66d5aa14ac6860bab4146f474b0370911d5e0fa47cf14e3a06a8611bc272",
+      url: "https://github.com/useful-machinery/cli/releases/download/v0.84.0/useful-0.84.0-x86_64-unknown-linux-gnu.tar.gz",
+      rootDirectory: "useful-0.84.0-x86_64-unknown-linux-gnu",
       inventory: [
         {
-          path: "useful-0.83.0-x86_64-unknown-linux-gnu",
+          path: "useful-0.84.0-x86_64-unknown-linux-gnu",
           type: "directory",
           mode: 493,
           size: 0
         },
         {
-          path: "useful-0.83.0-x86_64-unknown-linux-gnu/LICENSE",
+          path: "useful-0.84.0-x86_64-unknown-linux-gnu/LICENSE",
           type: "file",
           mode: 420,
           size: 11357
         },
         {
-          path: "useful-0.83.0-x86_64-unknown-linux-gnu/README.md",
+          path: "useful-0.84.0-x86_64-unknown-linux-gnu/README.md",
           type: "file",
           mode: 420,
-          size: 241340
+          size: 248443
         },
         {
-          path: "useful-0.83.0-x86_64-unknown-linux-gnu/useful",
+          path: "useful-0.84.0-x86_64-unknown-linux-gnu/useful",
           type: "file",
           mode: 493,
-          size: 83461784
+          size: 86347728
         }
       ]
     },
     "aarch64-unknown-linux-gnu": {
-      id: 792717510,
-      name: "useful-0.83.0-aarch64-unknown-linux-gnu.tar.gz",
-      size: 24892496,
-      sha256: "8bfaa13f91da71f88d726fb279827a57147ffbd61429460ce607463114578689",
-      url: "https://github.com/useful-machinery/cli/releases/download/v0.83.0/useful-0.83.0-aarch64-unknown-linux-gnu.tar.gz",
-      rootDirectory: "useful-0.83.0-aarch64-unknown-linux-gnu",
+      id: 814210671,
+      name: "useful-0.84.0-aarch64-unknown-linux-gnu.tar.gz",
+      size: 25708308,
+      sha256: "7a5cbe3a46738893709671822495a01857fb42475aa4bd774d366a5137822482",
+      url: "https://github.com/useful-machinery/cli/releases/download/v0.84.0/useful-0.84.0-aarch64-unknown-linux-gnu.tar.gz",
+      rootDirectory: "useful-0.84.0-aarch64-unknown-linux-gnu",
       inventory: [
         {
-          path: "useful-0.83.0-aarch64-unknown-linux-gnu",
+          path: "useful-0.84.0-aarch64-unknown-linux-gnu",
           type: "directory",
           mode: 493,
           size: 0
         },
         {
-          path: "useful-0.83.0-aarch64-unknown-linux-gnu/LICENSE",
+          path: "useful-0.84.0-aarch64-unknown-linux-gnu/LICENSE",
           type: "file",
           mode: 420,
           size: 11357
         },
         {
-          path: "useful-0.83.0-aarch64-unknown-linux-gnu/README.md",
+          path: "useful-0.84.0-aarch64-unknown-linux-gnu/README.md",
           type: "file",
           mode: 420,
-          size: 241340
+          size: 248443
         },
         {
-          path: "useful-0.83.0-aarch64-unknown-linux-gnu/useful",
+          path: "useful-0.84.0-aarch64-unknown-linux-gnu/useful",
           type: "file",
           mode: 493,
-          size: 78926304
+          size: 81761136
         }
       ]
     },
     "aarch64-apple-darwin": {
-      id: 792717514,
-      name: "useful-0.83.0-aarch64-apple-darwin.tar.gz",
-      size: 22277661,
-      sha256: "183cab267c5185a28ea3f72cc119240543df33bada04dbeff4ecb349ab2716df",
-      url: "https://github.com/useful-machinery/cli/releases/download/v0.83.0/useful-0.83.0-aarch64-apple-darwin.tar.gz",
-      rootDirectory: "useful-0.83.0-aarch64-apple-darwin",
+      id: 814210670,
+      name: "useful-0.84.0-aarch64-apple-darwin.tar.gz",
+      size: 23105562,
+      sha256: "aebff7b057218254b4f237ced95720e3ed3845c3343aafe755310fef71ca189f",
+      url: "https://github.com/useful-machinery/cli/releases/download/v0.84.0/useful-0.84.0-aarch64-apple-darwin.tar.gz",
+      rootDirectory: "useful-0.84.0-aarch64-apple-darwin",
       inventory: [
         {
-          path: "useful-0.83.0-aarch64-apple-darwin",
+          path: "useful-0.84.0-aarch64-apple-darwin",
           type: "directory",
           mode: 493,
           size: 0
         },
         {
-          path: "useful-0.83.0-aarch64-apple-darwin/LICENSE",
+          path: "useful-0.84.0-aarch64-apple-darwin/LICENSE",
           type: "file",
           mode: 420,
           size: 11357
         },
         {
-          path: "useful-0.83.0-aarch64-apple-darwin/README.md",
+          path: "useful-0.84.0-aarch64-apple-darwin/README.md",
           type: "file",
           mode: 420,
-          size: 241340
+          size: 248443
         },
         {
-          path: "useful-0.83.0-aarch64-apple-darwin/useful",
+          path: "useful-0.84.0-aarch64-apple-darwin/useful",
           type: "file",
           mode: 493,
-          size: 71378672
+          size: 74277856
         }
       ]
     }
