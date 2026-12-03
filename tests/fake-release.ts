@@ -116,5 +116,5 @@ export function inventoryExecutable(
 // The executable the pinned evidence names, which replays of the pinned
 // release's captured output run as.
 export const PINNED_EXECUTABLE = inventoryExecutable(
-  PINNED_RELEASE.archives["x86_64-unknown-linux-gnu"].inventory,
+  Object.values(PINNED_RELEASE.archives)[0]!.inventory,
 );

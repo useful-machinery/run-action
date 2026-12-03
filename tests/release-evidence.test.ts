@@ -5,9 +5,9 @@ import {
   generateReleaseEvidence,
   REQUIRED_SOURCE_ANCESTOR,
   serializeReleaseEvidence,
-  TARGETS,
   type ReleaseEvidenceDependencies,
 } from "../scripts/release-evidence.ts";
+import { PINNED_RELEASE, type TargetTriple } from "../src/release.ts";
 import { archiveBytes, sha256, type TarMutation } from "./fake-release.ts";
 
 const TAG = "v9.9.9";
@@ -16,6 +16,12 @@ const API = "https://api.github.com/repos/useful-machinery/cli";
 const DOWNLOADS = `https://github.com/useful-machinery/cli/releases/download/${TAG}`;
 const RELEASE_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const SOURCE_REVISION = "fedcba9876543210fedcba9876543210fedcba98";
+const TARGETS = Object.keys(PINNED_RELEASE.archives) as TargetTriple[];
+const MUSL_TARGETS = [
+  "x86_64-unknown-linux-musl",
+  "aarch64-unknown-linux-musl",
+  "aarch64-apple-darwin",
+];
 
 interface Asset {
   id: number;
@@ -49,23 +55,27 @@ function asset(id: number, name: string, bytes: Buffer): Asset {
   };
 }
 
-type Target = (typeof TARGETS)[number];
-
 // A published release whose assets, checksum list, release document and tag
 // commit all agree; `mutation` breaks the archive layout of one target. Each
 // target's archive is named for `name(target)` and holds the executable
 // `executable(target)`.
-async function fakeRelease(
-  mutation?: { target: Target; tar: TarMutation },
-  name: (target: Target) => string = () => "useful",
-  executable: (target: Target) => string = name,
-): Promise<FakeRelease> {
+async function fakeRelease({
+  mutation,
+  name = () => "useful",
+  executable = name,
+  targets = TARGETS,
+}: {
+  mutation?: { target: string; tar: TarMutation };
+  name?: (target: string) => string;
+  executable?: (target: string) => string;
+  targets?: readonly string[];
+} = {}): Promise<FakeRelease> {
   const downloads = new Map<string, Buffer>();
   const assets: Asset[] = [];
   const archives: Record<string, unknown> = {};
   const lines: string[] = [];
   let id = 10;
-  for (const target of TARGETS) {
+  for (const target of targets) {
     const root = `${name(target)}-${VERSION}-${target}`;
     const archiveName = `${root}.tar.gz`;
     const built = await archiveBytes(
@@ -225,10 +235,50 @@ test("the generator records a verified stable release in the committed key order
   );
 });
 
+test("static Linux archives are recorded in platform order with the source build identity", async () => {
+  const fake = await fakeRelease({ targets: [...MUSL_TARGETS].reverse() });
+  fake.commit.commit.message += `Useful-Version: ${VERSION}\n`;
+  const evidence = await generateReleaseEvidence(
+    TAG,
+    dependencies(fake, observe()),
+  );
+  assert.deepEqual(Object.keys(evidence.archives), MUSL_TARGETS);
+  assert.equal(evidence.buildIdentity, SOURCE_REVISION);
+});
+
+test("a Useful-Version trailer must match the tag and occur only once", async () => {
+  for (const trailers of [
+    ["9.9.8"],
+    [VERSION, VERSION],
+    [VERSION, "invalid"],
+  ]) {
+    const fake = await fakeRelease();
+    fake.commit.commit.message += trailers
+      .map((version) => `Useful-Version: ${version}\n`)
+      .join("");
+    await assert.rejects(
+      generateReleaseEvidence(TAG, dependencies(fake, observe())),
+      { message: /Useful-Version/u },
+    );
+  }
+});
+
+test("two different archives for the same platform are refused before downloading", async () => {
+  const fake = await fakeRelease({
+    targets: [...MUSL_TARGETS, "x86_64-unknown-linux-gnu"],
+  });
+  const observations = observe();
+  await assert.rejects(
+    generateReleaseEvidence(TAG, dependencies(fake, observations)),
+    { message: /Linux\/X64/u },
+  );
+  assert.ok(observations.requests.every(({ url }) => url.startsWith(API)));
+});
+
 test("the generator takes the executable's name from the release's archives", async (t) => {
   for (const executable of ["useful", "fixture-cli"]) {
     await t.test(executable, async () => {
-      const fake = await fakeRelease(undefined, () => executable);
+      const fake = await fakeRelease({ name: () => executable });
       const evidence = await generateReleaseEvidence(
         TAG,
         dependencies(fake, observe()),
@@ -236,12 +286,11 @@ test("the generator takes the executable's name from the release's archives", as
       assert.deepEqual(evidence, fake.expected);
       for (const target of TARGETS) {
         const root = `${executable}-${VERSION}-${target}`;
-        assert.equal(evidence.archives[target].name, `${root}.tar.gz`);
-        assert.equal(evidence.archives[target].rootDirectory, root);
-        assert.equal(
-          evidence.archives[target].inventory.at(-1)?.path,
-          `${root}/${executable}`,
-        );
+        const archive = evidence.archives[target];
+        assert.ok(archive);
+        assert.equal(archive.name, `${root}.tar.gz`);
+        assert.equal(archive.rootDirectory, root);
+        assert.equal(archive.inventory.at(-1)?.path, `${root}/${executable}`);
       }
     });
   }
@@ -249,9 +298,9 @@ test("the generator takes the executable's name from the release's archives", as
 
 test("a release whose archives do not share one executable name is refused", async (t) => {
   await t.test("archive names", async () => {
-    const fake = await fakeRelease(undefined, (target) =>
-      target === TARGETS[1] ? "fixture-cli" : "useful",
-    );
+    const fake = await fakeRelease({
+      name: (target) => (target === TARGETS[1] ? "fixture-cli" : "useful"),
+    });
     const observations = observe();
     await assert.rejects(
       generateReleaseEvidence(TAG, dependencies(fake, observations)),
@@ -264,11 +313,10 @@ test("a release whose archives do not share one executable name is refused", asy
   });
   await t.test("archived executable", async () => {
     const target = TARGETS[2];
-    const fake = await fakeRelease(
-      undefined,
-      () => "useful",
-      (archived) => (archived === target ? "fixture-cli" : "useful"),
-    );
+    const fake = await fakeRelease({
+      executable: (archived) =>
+        archived === target ? "fixture-cli" : "useful",
+    });
     await assert.rejects(
       generateReleaseEvidence(TAG, dependencies(fake, observe())),
       {
@@ -335,10 +383,12 @@ test("an archive that differs from its SHA256SUMS line is refused", async () => 
   const fake = await fakeRelease();
   const sums = fake.downloads.get(`${DOWNLOADS}/SHA256SUMS`)!.toString();
   const name = `useful-${VERSION}-${TARGETS[2]}.tar.gz`;
-  const changed = sums.replace(
-    /^[0-9a-f]{64}(?=  useful-9\.9\.9-aarch64-apple-darwin)/mu,
-    "0".repeat(64),
-  );
+  const changed = sums
+    .split("\n")
+    .map((line) =>
+      line.endsWith(`  ${name}`) ? `${"0".repeat(64)}  ${name}` : line,
+    )
+    .join("\n");
   assert.notEqual(changed, sums);
   replaceDownload(fake, "SHA256SUMS", Buffer.from(changed));
   await assert.rejects(
@@ -372,16 +422,19 @@ test("a release with an extra or a missing asset is refused", async () => {
   missing.release.assets = missing.release.assets.filter(
     (entry) => entry.name !== name,
   );
+  const observations = observe();
   await assert.rejects(
-    generateReleaseEvidence(TAG, dependencies(missing, observe())),
-    { message: new RegExp(`missing asset ${name}`, "u") },
+    generateReleaseEvidence(TAG, dependencies(missing, observations)),
+    { message: /Linux\/ARM64/u },
   );
+  assert.ok(observations.requests.every(({ url }) => url.startsWith(API)));
 });
 
 for (const tar of ["inventory", "mode"] as const) {
   test(`an archive with a ${tar} change to the canonical layout is refused`, async () => {
     const target = TARGETS[1];
-    const fake = await fakeRelease({ target, tar });
+    assert.ok(target);
+    const fake = await fakeRelease({ mutation: { target, tar } });
     await assert.rejects(
       generateReleaseEvidence(TAG, dependencies(fake, observe())),
       {

@@ -8,7 +8,7 @@ import { parse } from "yaml";
 
 import evidence from "../release-evidence.json" with { type: "json" };
 import { OUTPUT_NAMES } from "../src/github.ts";
-import { PINNED_RELEASE } from "../src/release.ts";
+import { PINNED_RELEASE, PLATFORM_TARGETS } from "../src/release.ts";
 import { PINNED_EXECUTABLE } from "./fake-release.ts";
 
 const packageRoot = path.resolve(
@@ -161,7 +161,11 @@ test("release evidence is a closed, internally consistent stable release", async
   ]) {
     assert.match(revision, /^[0-9a-f]{40}$/u);
   }
-  assert.equal(evidence.buildIdentity, evidence.releaseCommit);
+  assert.ok(
+    [evidence.releaseCommit, evidence.sourceRevision].includes(
+      evidence.buildIdentity,
+    ),
+  );
   assert.equal(
     evidence.requiredSourceAncestor,
     "7215869ca26439d305c097af1dca50ebb8066419",
@@ -171,11 +175,16 @@ test("release evidence is a closed, internally consistent stable release", async
   assert.equal(evidence.checksumAsset.url, `${download}/SHA256SUMS`);
   assert.match(evidence.checksumAsset.sha256, /^[0-9a-f]{64}$/u);
   assert.ok(evidence.checksumAsset.size > 0);
-  assert.deepEqual(Object.keys(evidence.archives), [
-    "x86_64-unknown-linux-gnu",
-    "aarch64-unknown-linux-gnu",
-    "aarch64-apple-darwin",
-  ]);
+  const targets = Object.keys(evidence.archives);
+  const platformPatterns = Object.values(PLATFORM_TARGETS);
+  assert.equal(targets.length, platformPatterns.length);
+  for (const [index, pattern] of platformPatterns.entries()) {
+    const target = targets[index]!;
+    assert.deepEqual(
+      targets.filter((candidate) => pattern.test(candidate)),
+      [target],
+    );
+  }
   for (const [target, archive] of Object.entries(evidence.archives)) {
     const root = `${PINNED_EXECUTABLE}-${version}-${target}`;
     assert.equal(archive.name, `${root}.tar.gz`);

@@ -1,8 +1,8 @@
 # Useful Machinery Run Action
 
-The implementation pins the checksum-verified `useful` v0.84.0 release and runs `useful`
-0.78.0 or later. This README and both executable examples still select public mirror
-revision `b9de88cc55fb9301697eccb72e42030a49ec495d`, the last revision for which
+The implementation pins the checksum-verified `useful` v0.84.0 release. This README and
+both executable examples still select public mirror revision
+`b9de88cc55fb9301697eccb72e42030a49ec495d`, the last revision for which
 [source, all three native behavior jobs and the pinned-release jobs passed](https://github.com/useful-machinery/run-action/actions/runs/42555199928);
 it carries the earlier `um` 0.72.1 release and its `um-version` input. They move to a
 revision that carries this pin once its jobs pass on the public mirror.
@@ -131,8 +131,8 @@ The optional `useful-version` input chooses the `useful` release the step instal
 - omit it, or leave it empty, to install the release this Action revision pins (v0.84.0
   here); the CLI is reproducible for each Action revision and is the one the revision
   was tested with;
-- set an exact published version such as `0.78.0` to install that release; the CLI stays
-  the same across Action revisions; or
+- set an exact published version in `MAJOR.MINOR.PATCH` form to install that release
+  across Action revisions; or
 - set `latest` to install the newest published release; upgrades arrive automatically,
   and a step may run a CLI this Action revision was not tested with.
 
@@ -154,9 +154,10 @@ one log line name the version installed, how it was chosen (`bundled`, `requeste
 executable its installation names: `useful` for a release the input selects, and for the
 pinned release the executable that `release-evidence.json` records in its archive.
 
-This revision runs `useful` 0.78.0 or later. An earlier release names its archives
-`um-<version>-<target>.tar.gz` and has an earlier command line, so selecting one fails
-naming `bootstrap_integrity_failed`.
+A selected release must publish archives under the pinned release's target names.
+Releases before 0.78.0 use the `um-<version>-<target>.tar.gz` naming scheme and fail with
+`bootstrap_integrity_failed`. Once the pin uses static Linux archives, releases with the
+earlier Linux target names also fail with `bootstrap_integrity_failed`.
 
 ## Moving from an earlier revision
 
@@ -166,8 +167,8 @@ keeps working, but `latest` now selects a `useful` release they cannot install o
 move a step to this revision:
 
 1. Replace the `uses:` revision with this revision's full public mirror SHA.
-2. Rename the `um-version` input to `useful-version`, keeping its value; an exact version
-   must be 0.78.0 or later.
+2. Rename the `um-version` input to `useful-version`. If you set an exact version, choose
+   a `useful` release with the pinned release's target names.
 3. Change later steps that run the CLI from `PATH`, such as `um artifact validate`, to
    `useful`.
 4. Keep `workflow` inside `source-root`: this revision refuses a workflow file outside it,

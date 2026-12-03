@@ -4,21 +4,39 @@ import { AdapterError } from "./errors.ts";
 
 export type TargetTriple = keyof typeof evidence.archives;
 export type ArchiveEvidence = (typeof evidence.archives)[TargetTriple];
-export type ReleaseEvidence = typeof evidence;
+export type ReleaseEvidence<Target extends string = TargetTriple> = Omit<
+  typeof evidence,
+  "archives"
+> & {
+  archives: Record<Target, ArchiveEvidence>;
+};
 
 export const PINNED_RELEASE: ReleaseEvidence = evidence;
 
-const PLATFORM_TARGETS: Readonly<Record<string, TargetTriple>> = {
-  "Linux/X64": "x86_64-unknown-linux-gnu",
-  "Linux/ARM64": "aarch64-unknown-linux-gnu",
-  "macOS/ARM64": "aarch64-apple-darwin",
+export const PLATFORM_TARGETS: Readonly<Record<string, RegExp>> = {
+  "Linux/X64": /^x86_64-unknown-linux-[a-z]+$/u,
+  "Linux/ARM64": /^aarch64-unknown-linux-[a-z]+$/u,
+  "macOS/ARM64": /^aarch64-apple-darwin$/u,
 };
+
+export function selectArchiveTarget<Target extends string>(
+  runnerOS: string | undefined,
+  runnerArch: string | undefined,
+  targets: readonly Target[],
+): Target | undefined {
+  const pattern = PLATFORM_TARGETS[`${runnerOS ?? ""}/${runnerArch ?? ""}`];
+  if (pattern === undefined) return undefined;
+  const matches = targets.filter((target) => pattern.test(target));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+const pinnedTargets = Object.keys(PINNED_RELEASE.archives) as TargetTriple[];
 
 export function selectTarget(
   runnerOS: string | undefined,
   runnerArch: string | undefined,
 ): TargetTriple | undefined {
-  return PLATFORM_TARGETS[`${runnerOS ?? ""}/${runnerArch ?? ""}`];
+  return selectArchiveTarget(runnerOS, runnerArch, pinnedTargets);
 }
 
 export type VersionSource = "bundled" | "requested" | "latest";
@@ -69,11 +87,10 @@ export const SELECTED_EXECUTABLE = "useful";
 // Constructed names and URLs of a selected release.
 export function selectedReleaseAssets(version: string): SelectedReleaseAssets {
   const base = `${RELEASE_REPOSITORY_URL}/releases/download/v${version}`;
-  const targets = Object.keys(PINNED_RELEASE.archives) as TargetTriple[];
   return {
     checksumsUrl: `${base}/SHA256SUMS`,
     archives: Object.fromEntries(
-      targets.map((target) => {
+      pinnedTargets.map((target) => {
         const name = `${SELECTED_EXECUTABLE}-${version}-${target}.tar.gz`;
         return [
           target,

@@ -9,20 +9,16 @@ import { fileURLToPath } from "node:url";
 import { createGunzip } from "node:zlib";
 import * as tar from "tar-stream";
 
-import type { ReleaseEvidence } from "../src/release.ts";
+import {
+  PLATFORM_TARGETS,
+  type ArchiveEvidence,
+  type ReleaseEvidence,
+} from "../src/release.ts";
 
 export const REPOSITORY = "useful-machinery/cli";
 export const REQUIRED_SOURCE_ANCESTOR =
   "7215869ca26439d305c097af1dca50ebb8066419";
-export const TARGETS = [
-  "x86_64-unknown-linux-gnu",
-  "aarch64-unknown-linux-gnu",
-  "aarch64-apple-darwin",
-] as const;
-
-type Target = (typeof TARGETS)[number];
-type ArchiveRecord = ReleaseEvidence["archives"][Target];
-type InventoryEntry = ArchiveRecord["inventory"][number];
+type InventoryEntry = ArchiveEvidence["inventory"][number];
 
 export interface ReleaseEvidenceDependencies {
   readonly fetch: (
@@ -104,43 +100,50 @@ function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-// The executable an archive asset `<name>-<version>-<target>.tar.gz` is named
-// for, a lowercase `<name>`, or undefined when the asset is no such archive.
-function archiveExecutable(asset: string, version: string): string | undefined {
-  for (const target of TARGETS) {
-    const suffix = `-${version}-${target}.tar.gz`;
-    if (!asset.endsWith(suffix)) continue;
-    const name = asset.slice(0, -suffix.length);
-    return /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/u.test(name) ? name : undefined;
-  }
-  return undefined;
-}
+const ARCHIVE_NAME =
+  /^([a-z](?:[a-z0-9-]*[a-z0-9])?)-(\d+\.\d+\.\d+)-([a-z0-9_-]+)\.tar\.gz$/u;
 
-// The release's assets, `SHA256SUMS` and one archive for each target, and the
-// one executable name the archives share.
+// The release's assets, their targets in platform order, and the executable
+// name the archives share.
 function releaseAssets(
   document: Record<string, unknown>,
   tag: string,
   version: string,
-): { executable: string; assets: Map<string, ReleaseAsset> } {
+): {
+  executable: string;
+  assets: Map<string, ReleaseAsset>;
+  targets: string[];
+} {
   const listed = document.assets;
   if (!Array.isArray(listed)) throw new Error(`release ${tag} has no assets`);
   const executables = new Set<string>();
   const assets = new Map<string, ReleaseAsset>();
+  const archiveTargets = new Map<string, string>();
+  const platforms = Object.entries(PLATFORM_TARGETS);
   for (const value of listed) {
     if (!isRecord(value))
       throw new Error(`release ${tag} has a malformed asset`);
     const name = field(value, "name", isString, `release ${tag} asset`);
     const context = `release ${tag} asset ${name}`;
-    if (name !== CHECKSUM_ASSET) {
-      const executable = archiveExecutable(name, version);
-      if (executable === undefined) {
-        throw new Error(`release ${tag} has unexpected asset ${name}`);
-      }
-      executables.add(executable);
-    }
     if (assets.has(name)) {
       throw new Error(`release ${tag} lists asset ${name} twice`);
+    }
+    if (name !== CHECKSUM_ASSET) {
+      const match = ARCHIVE_NAME.exec(name);
+      const target = match?.[3];
+      if (match?.[2] !== version || target === undefined) {
+        throw new Error(`release ${tag} has unexpected asset ${name}`);
+      }
+      const matches = platforms.filter(([, pattern]) => pattern.test(target));
+      if (matches.length !== 1) {
+        throw new Error(`release ${tag} has unexpected asset ${name}`);
+      }
+      const [platform] = matches[0]!;
+      if (archiveTargets.has(platform)) {
+        throw new Error(`release ${tag} has multiple archives for ${platform}`);
+      }
+      archiveTargets.set(platform, target);
+      executables.add(match[1]!);
     }
     const url = field(value, "browser_download_url", isString, context);
     if (url !== `${RELEASE_PAGE}/download/${tag}/${name}`) {
@@ -159,16 +162,18 @@ function releaseAssets(
       `release ${tag} archives do not share one executable name: ${[...executables].sort().join(", ")}`,
     );
   }
-  const [executable = "<name>"] = executables;
-  for (const name of [
-    CHECKSUM_ASSET,
-    ...TARGETS.map((target) => `${executable}-${version}-${target}.tar.gz`),
-  ]) {
-    if (!assets.has(name)) {
-      throw new Error(`release ${tag} is missing asset ${name}`);
-    }
+  if (!assets.has(CHECKSUM_ASSET)) {
+    throw new Error(`release ${tag} is missing asset ${CHECKSUM_ASSET}`);
   }
-  return { executable, assets };
+  const targets = platforms.map(([platform]) => {
+    const target = archiveTargets.get(platform);
+    if (target === undefined) {
+      throw new Error(`release ${tag} is missing an archive for ${platform}`);
+    }
+    return target;
+  });
+  const [executable] = executables;
+  return { executable: executable!, assets, targets };
 }
 
 async function downloadVerified(
@@ -274,7 +279,7 @@ async function archiveRecord(
   root: string,
   executable: string,
   listed: ReadonlyMap<string, string>,
-): Promise<ArchiveRecord> {
+): Promise<ArchiveEvidence> {
   const verified = await downloadVerified(dependencies, asset);
   if (listed.get(asset.name) !== verified.sha256) {
     throw new Error(
@@ -309,7 +314,7 @@ async function archiveRecord(
 export async function generateReleaseEvidence(
   tag: string,
   dependencies: ReleaseEvidenceDependencies,
-): Promise<ReleaseEvidence> {
+): Promise<ReleaseEvidence<string>> {
   const version = /^v(\d+\.\d+\.\d+)$/u.exec(tag)?.[1];
   if (version === undefined) {
     throw new Error(`tag ${tag} is not v<major>.<minor>.<patch>`);
@@ -337,7 +342,11 @@ export async function generateReleaseEvidence(
   if (releaseUrl !== `${RELEASE_PAGE}/tag/${tag}`) {
     throw new Error(`release ${tag} has page URL ${releaseUrl}`);
   }
-  const { executable, assets } = releaseAssets(releaseDocument, tag, version);
+  const { executable, assets, targets } = releaseAssets(
+    releaseDocument,
+    tag,
+    version,
+  );
 
   const commitDocument: unknown = await (
     await fetchOk(dependencies, `${API}/commits/${tag}`, apiHeaders())
@@ -368,14 +377,28 @@ export async function generateReleaseEvidence(
     );
   }
   const sourceRevision = trailers[0]!;
+  const versions = [...message.matchAll(/^Useful-Version: (.*)$/gmu)].map(
+    (match) => match[1]!,
+  );
+  if (versions.length > 1) {
+    throw new Error(
+      `release commit ${releaseCommit} has ${versions.length} Useful-Version trailers`,
+    );
+  }
+  const [usefulVersion] = versions;
+  if (usefulVersion !== undefined && usefulVersion !== version) {
+    throw new Error(
+      `release commit ${releaseCommit} has Useful-Version ${usefulVersion}, expected ${version}`,
+    );
+  }
 
   const checksum = await downloadVerified(
     dependencies,
     assets.get(CHECKSUM_ASSET)!,
   );
-  const listed = checksumLines(checksum.bytes, TARGETS.length);
-  const archives = {} as Record<Target, ArchiveRecord>;
-  for (const target of TARGETS) {
+  const listed = checksumLines(checksum.bytes, targets.length);
+  const archives: ReleaseEvidence<string>["archives"] = {};
+  for (const target of targets) {
     const root = `${executable}-${version}-${target}`;
     archives[target] = await archiveRecord(
       dependencies,
@@ -404,7 +427,7 @@ export async function generateReleaseEvidence(
     sourceRevision,
     requiredSourceAncestor: REQUIRED_SOURCE_ANCESTOR,
     version,
-    buildIdentity: releaseCommit,
+    buildIdentity: usefulVersion === undefined ? releaseCommit : sourceRevision,
     checksumAsset: {
       id: checksum.id,
       name: checksum.name,
@@ -417,7 +440,9 @@ export async function generateReleaseEvidence(
 }
 
 // The committed form of release-evidence.json, which Prettier leaves unchanged.
-export function serializeReleaseEvidence(evidence: ReleaseEvidence): string {
+export function serializeReleaseEvidence(
+  evidence: ReleaseEvidence<string>,
+): string {
   return `${JSON.stringify(evidence, null, 2)}\n`;
 }
 

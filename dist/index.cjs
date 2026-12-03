@@ -3363,12 +3363,19 @@ var release_evidence_default = {
 // src/release.ts
 var PINNED_RELEASE = release_evidence_default;
 var PLATFORM_TARGETS = {
-  "Linux/X64": "x86_64-unknown-linux-gnu",
-  "Linux/ARM64": "aarch64-unknown-linux-gnu",
-  "macOS/ARM64": "aarch64-apple-darwin"
+  "Linux/X64": /^x86_64-unknown-linux-[a-z]+$/u,
+  "Linux/ARM64": /^aarch64-unknown-linux-[a-z]+$/u,
+  "macOS/ARM64": /^aarch64-apple-darwin$/u
 };
+function selectArchiveTarget(runnerOS, runnerArch, targets) {
+  const pattern = PLATFORM_TARGETS[`${runnerOS ?? ""}/${runnerArch ?? ""}`];
+  if (pattern === void 0) return void 0;
+  const matches = targets.filter((target) => pattern.test(target));
+  return matches.length === 1 ? matches[0] : void 0;
+}
+var pinnedTargets = Object.keys(PINNED_RELEASE.archives);
 function selectTarget(runnerOS, runnerArch) {
-  return PLATFORM_TARGETS[`${runnerOS ?? ""}/${runnerArch ?? ""}`];
+  return selectArchiveTarget(runnerOS, runnerArch, pinnedTargets);
 }
 var VERSION_SOURCE = "(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)";
 var VERSION_PATTERN = new RegExp(`^${VERSION_SOURCE}$`, "u");
@@ -3387,11 +3394,10 @@ var LATEST_TAG_PATTERN = new RegExp(
 var SELECTED_EXECUTABLE = "useful";
 function selectedReleaseAssets(version) {
   const base = `${RELEASE_REPOSITORY_URL}/releases/download/v${version}`;
-  const targets = Object.keys(PINNED_RELEASE.archives);
   return {
     checksumsUrl: `${base}/SHA256SUMS`,
     archives: Object.fromEntries(
-      targets.map((target) => {
+      pinnedTargets.map((target) => {
         const name = `${SELECTED_EXECUTABLE}-${version}-${target}.tar.gz`;
         return [
           target,

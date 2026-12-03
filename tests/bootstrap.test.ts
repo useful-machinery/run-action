@@ -22,8 +22,11 @@ import { AdapterError, type FailureCode } from "../src/errors.ts";
 import {
   LATEST_RELEASE_URL,
   PINNED_RELEASE,
+  PLATFORM_TARGETS,
   RELEASE_REPOSITORY_URL,
+  selectArchiveTarget,
   selectedReleaseAssets,
+  selectTarget,
   type ReleaseEvidence,
   type TargetTriple,
   type VersionSelection,
@@ -37,19 +40,35 @@ import {
   type TarMutation,
 } from "./fake-release.ts";
 
-const targets: readonly {
-  runnerOS: string;
-  runnerArch: string;
-  target: TargetTriple;
-}[] = [
-  { runnerOS: "Linux", runnerArch: "X64", target: "x86_64-unknown-linux-gnu" },
-  {
-    runnerOS: "Linux",
-    runnerArch: "ARM64",
-    target: "aarch64-unknown-linux-gnu",
-  },
-  { runnerOS: "macOS", runnerArch: "ARM64", target: "aarch64-apple-darwin" },
-];
+const pinnedTargets = Object.keys(PINNED_RELEASE.archives) as TargetTriple[];
+const targets = Object.entries(PLATFORM_TARGETS).map(([platform, pattern]) => {
+  const [runnerOS, runnerArch] = platform.split("/");
+  const target = pinnedTargets.find((target) => pattern.test(target));
+  assert.ok(runnerOS && runnerArch && target, platform);
+  return { runnerOS, runnerArch, target };
+});
+
+test("platform selection uses the target keys of its release evidence", () => {
+  const muslEvidence = {
+    archives: {
+      "x86_64-unknown-linux-musl": {},
+      "aarch64-unknown-linux-musl": {},
+      "aarch64-apple-darwin": {},
+    },
+  };
+  const muslTargets = Object.keys(muslEvidence.archives);
+  assert.equal(
+    selectArchiveTarget("Linux", "X64", muslTargets),
+    "x86_64-unknown-linux-musl",
+  );
+  assert.equal(
+    selectArchiveTarget("Linux", "ARM64", muslTargets),
+    "aarch64-unknown-linux-musl",
+  );
+  for (const { runnerOS, runnerArch, target } of targets) {
+    assert.equal(selectTarget(runnerOS, runnerArch), target);
+  }
+});
 
 interface Redirect {
   readonly status: number;
@@ -587,7 +606,9 @@ test("CLI version output is read up to its 65,536-byte bound", async (t) => {
 
 const SELECTED_VERSION = "9.8.7";
 const SELECTED_IDENTITY = "0123456789abcdef0123456789abcdef01234567";
-const SELECTED_TARGET: TargetTriple = "x86_64-unknown-linux-gnu";
+const SELECTED_TARGET = targets.find(
+  ({ runnerOS, runnerArch }) => runnerOS === "Linux" && runnerArch === "X64",
+)!.target;
 const PINNED_URLS: ReadonlySet<string> = new Set([
   PINNED_RELEASE.checksumAsset.url,
   ...Object.values(PINNED_RELEASE.archives).map((archive) => archive.url),
@@ -914,7 +935,7 @@ test("a selected release's checksum list, archive and layout fail closed before 
             listed([
               lines[0]!,
               lines[1]!,
-              lines[2]!.replace("aarch64-apple-darwin", "x86_64-apple-darwin"),
+              lines[2]!.replace(targets[2]!.target, "unsupported-target"),
             ]),
         }),
     ],
